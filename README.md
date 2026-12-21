@@ -1,8 +1,9 @@
 # gabbro-image
 
-Updated 2026-12-21 10:51 MST
+Updated 2026-12-21 12:33 MST
 
-Seismic imaging for gabbro: post-stack time migration, then
+Seismic imaging for gabbro: every migration and imaging tool of the
+family (the core's ADR 0082), post-stack time migration first, then
 reverse-time migration, as a 1.x sibling of the core,
 [gabbro](https://github.com/gabbro-ca/gabbro).
 Phase 11 opened on 2026-10-30 beside the 1.0 release work (the core's
@@ -27,27 +28,32 @@ core) is complete.
 
 ## The order of work
 
-From ADR 0070, with the maintainer's word of 2026-12-21 (the core's
-issue #522) putting post-stack time migration first, since a stack in
-time needs no wave engine:
+From the core's ADR 0070 and ADR 0082 (the maintainer's rulings of
+2026-12-21): post-stack time migration first, since a stack in time
+needs no wave engine, and LSRTM right after RTM 2-D:
 
 0. Post-stack time migration of a 2-D stack: phase shift, Kirchhoff
-   and Stolt (`phaseshift`, `kirchhoff` and `stolt`, here).
+   and Stolt (`phaseshift`, `kirchhoff` and `stolt`, here). The
+   Kirchhoff time migration is also the small Kirchhoff for QC that
+   the core's ADR 0031 contemplates.
 1. RTM 2-D on the acoustic engine of
    [gabbro-wave](https://github.com/gabbro-ca/gabbro-wave): the
    dot-product test as its first gate and a point diffractor its
    second, with the Marmousi check run by hand once, the day it
    first produces an image.
-2. RTM 3-D and the Overthrust gate.
-3. The small Kirchhoff for QC that the core's ADR 0031 contemplates.
+2. LSRTM on RTM 2-D's operators, right after it.
+3. RTM 3-D and the Overthrust gate.
 4. ETRI after RTM, since it shares the elastic engine and the
    imaging condition.
+
+Kirchhoff depth migration goes here too (the core's ADR 0082); its
+place in the order is not yet set.
 
 Phase 11's exit is met here: RTM on the SEG/EAGE Overthrust model
 meets the criterion of the core's `docs/design/overthrust-model-pin.md`,
 the GPU kernel reaches 60 percent of a measured roofline on an A100
-or H100, and CPU and GPU agree to `rtol=1e-4`. LSRTM and the FWI
-gradient follow in gabbro-inversion once the adjoints exist.
+or H100, and CPU and GPU agree to `rtol=1e-4`. The FWI gradient
+follows in gabbro-inversion once the adjoints exist.
 
 ## Building
 
