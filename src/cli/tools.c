@@ -40,6 +40,74 @@ const gb_param gb_universal_params[] = {
 const int gb_universal_count =
     (int)(sizeof gb_universal_params / sizeof gb_universal_params[0]);
 
+static const gb_param params_kirchhoff[] = {
+    { "v",        "float",  "none",
+      "one rms velocity for the section, in the unit of d2 per "
+      "second", NULL, NULL },
+    { "vel",      "string", "none",
+      "a velocity file: rms velocity, one trace on the section's "
+      "time axis or a panel on its axes 1 and 2", NULL, "in" },
+    { "adj",      "bool",   "false",
+      "the adjoint: model a zero-offset section from an image", NULL, NULL },
+    { "aperture", "float",  "none",
+      "the farthest midpoint summed on either side, in the unit of "
+      "d2; not given: the whole line", NULL, NULL },
+    { "angle",    "float",  "90",
+      "the steepest dip summed, degrees from the vertical", NULL, NULL },
+};
+static const char desc_kirchhoff[] =
+    "Migrates a zero-offset section, a stack, to an image in vertical\n"
+    "two-way time by the 2-D Kirchhoff integral of Schneider (1978)\n"
+    "(docs/specs/time-migration-v1.md sect. 3). Axis 1 is two-way time\n"
+    "from zero (o1 = 0), axis 2 the midpoint, regularly spaced; axes\n"
+    "beyond are panels, each migrated alike and on its own. The image has\n"
+    "the section's axes.\n"
+    "\n"
+    "Each image point at time tau0 and midpoint x0 is the sum, over the\n"
+    "traces within the aperture, of the section on the hyperbola t =\n"
+    "sqrt(tau0^2 + 4 (x - x0)^2 / v^2), read by linear interpolation from\n"
+    "each trace after a half derivative, and weighted by (tau0 / t) 2 / (v\n"
+    "sqrt(t)) d2 / sqrt(2 pi): the obliquity and the spreading of a line\n"
+    "source. v is the rms velocity at the image point, as velan picks it:\n"
+    "one v= for the section, or vel=, one trace on the section's exact\n"
+    "time axis or a panel on its exact axes 1 and 2, so the velocity may\n"
+    "vary along the line as well as in time. The image at zero time is\n"
+    "zero.\n"
+    "\n"
+    "aperture= is the farthest midpoint summed on either side, in the\n"
+    "unit of d2 (the whole line when not given), and angle= the steepest\n"
+    "dip summed, in degrees from the vertical (90, every dip, when not\n"
+    "given). Neither filters against aliasing: where the traces are too\n"
+    "far apart for the steepest dips of the data, angle= limits them.\n"
+    "\n"
+    "adj=y is the exact adjoint: from an image to the zero-offset section\n"
+    "it models, with the same velocity, aperture and dips, so the pair\n"
+    "passes the dot-product test. It is the adjoint, not the inverse.\n"
+    "\n"
+    "Float data give a float image; double data, or a double vel=, give a\n"
+    "double one. verbose=y prints a line on stderr with the panels, the\n"
+    "aperture and the dips.\n";
+static const char *const usage_kirchhoff[] = {
+    "" GB_CLI_PREFIX "kirchhoff v=2000 stack.rsf mig.rsf",
+    "" GB_CLI_PREFIX "kirchhoff vel=vrms.rsf [aperture=...] [angle=...] stack.rsf mig.rsf",
+    "" GB_CLI_PREFIX "kirchhoff adj=y vel=vrms.rsf mig.rsf section.rsf",
+};
+static const gb_input inputs_kirchhoff[] = {
+    { "stack.rsf", "one", "float or double, axis 1 time from zero, axis 2 midpoint",
+      "the zero-offset section (with adj=y, the image); stdin when no file is named" },
+    { "vel=vrms.rsf", "one or none", "float or double",
+      "rms velocity, one trace on the section's exact time axis or a panel on its exact axes 1 and 2; or give one v=" },
+};
+static const gb_example examples_kirchhoff[] = {
+    { "A velocity must be given",
+      "" GB_CLI_PREFIX "spike n1=8 n2=4 d2=10 > s.rsf\n" GB_CLI_PREFIX "kirchhoff s.rsf m.rsf",
+      "kirchhoff: no v= or vel= names a velocity (docs/specs/time-migration-v1.md)", 1,
+      NULL, NULL },
+};
+static const char *const refs_kirchhoff[] = {
+    "Schneider, W. A., 1978, Integral formulation for migration in two and three dimensions: Geophysics, 43, 49-76, doi:10.1190/1.1440828.",
+};
+
 static const gb_param params_phaseshift[] = {
     { "v",    "float",  "none",
       "one interval velocity for the section, in the unit of d2 per "
@@ -57,7 +125,7 @@ static const gb_param params_phaseshift[] = {
       "given: n1", NULL, NULL },
     { "padx", "int",    "none",
       "zero traces added past the end of the line before the "
-      "transform; not given: half of n2, rounded up", NULL, NULL },
+      "transform; not given: n2", NULL, NULL },
 };
 static const char desc_phaseshift[] =
     "Migrates a zero-offset section, a stack, to an image in vertical\n"
@@ -75,10 +143,9 @@ static const char desc_phaseshift[] =
     "and for that velocity the migration is exact at every dip.\n"
     "\n"
     "Each trace is padded with padt= zero samples (n1 when not given) and\n"
-    "the line with padx= zero traces (half of n2, rounded up, when not\n"
-    "given), each length then rounded up to the next product of 2, 3 and\n"
-    "5, so energy that moves past one end of the record does not wrap\n"
-    "into the other. The frequencies migrated are those below Nyquist, up\n"
+    "the line with padx= zero traces (n2 when not given), each length then\n"
+    "rounded up to the next product of 2, 3 and 5, so energy that moves\n"
+    "past one end of the record does not wrap into the other. The frequencies migrated are those below Nyquist, up\n"
     "to fmax= when it is given; fewer frequencies run faster. The field is\n"
     "continued down one time sample at a time, the evanescent part\n"
     "dropped, and imaged at each sample as its value at time zero.\n"
@@ -115,15 +182,89 @@ static const char *const refs_phaseshift[] = {
     "Gazdag, J., 1978, Wave equation migration with the phase-shift method: Geophysics, 43, 1342-1351, doi:10.1190/1.1440899.",
 };
 
+static const gb_param params_stolt[] = {
+    { "v",    "float", "none",
+      "the velocity of the medium, constant, in the unit of d2 per "
+      "second", NULL, NULL },
+    { "adj",  "bool",  "false",
+      "the adjoint: model a zero-offset section from an image", NULL, NULL },
+    { "padt", "int",   "none",
+      "zero samples added to each trace before the transform; not "
+      "given: twice n1", NULL, NULL },
+    { "padx", "int",   "none",
+      "zero traces added past the end of the line before the "
+      "transform; not given: n2", NULL, NULL },
+};
+static const char desc_stolt[] =
+    "Migrates a zero-offset section, a stack, to an image in vertical\n"
+    "two-way time by Stolt's (1978) change of variable in the\n"
+    "frequency-wavenumber domain (docs/specs/time-migration-v1.md sect.\n"
+    "4). Axis 1 is two-way time from zero (o1 = 0), axis 2 the midpoint,\n"
+    "regularly spaced; axes beyond are panels, each migrated alike and on\n"
+    "its own. The image has the section's axes.\n"
+    "\n"
+    "The velocity is one v=, the velocity of the medium in the unit of d2\n"
+    "per second, constant over the section; for a velocity that varies\n"
+    "with time, phaseshift migrates exactly, and kirchhoff takes one that\n"
+    "varies along the line. For a constant velocity stolt gives\n"
+    "phaseshift's image, at the cost of two transforms rather than one\n"
+    "phase shift per time sample.\n"
+    "\n"
+    "The section is transformed in time and along the line, each image\n"
+    "frequency w_tau at wavenumber k read from the section's spectrum at\n"
+    "w = sqrt(w_tau^2 + (v k / 2)^2), the sign of w_tau, by four-point\n"
+    "Lagrange interpolation, times the Jacobian w_tau / w, and transformed\n"
+    "back. Each trace is padded with padt= zero samples (twice n1 when not\n"
+    "given), so the spectrum is finely enough sampled to interpolate, and\n"
+    "the line with padx= zero traces (n2 when not given); each length is\n"
+    "then rounded up to the next product of 2, 3 and 5.\n"
+    "\n"
+    "adj=y is the exact adjoint: from an image to the zero-offset section\n"
+    "it models, with the same velocity and padding, so the pair passes the\n"
+    "dot-product test. It is the adjoint, not the inverse.\n"
+    "\n"
+    "Float data give a float image, double data a double one. verbose=y\n"
+    "prints a line on stderr with the panels and the transform's lengths.\n";
+static const char *const usage_stolt[] = {
+    "" GB_CLI_PREFIX "stolt v=2000 stack.rsf mig.rsf",
+    "" GB_CLI_PREFIX "stolt v=2000 [padt=...] [padx=...] stack.rsf mig.rsf",
+    "" GB_CLI_PREFIX "stolt adj=y v=2000 mig.rsf section.rsf",
+};
+static const gb_input inputs_stolt[] = {
+    { "stack.rsf", "one", "float or double, axis 1 time from zero, axis 2 midpoint",
+      "the zero-offset section (with adj=y, the image); stdin when no file is named" },
+};
+static const gb_example examples_stolt[] = {
+    { "A velocity must be given",
+      "" GB_CLI_PREFIX "spike n1=8 n2=4 d2=10 > s.rsf\n" GB_CLI_PREFIX "stolt s.rsf m.rsf",
+      "stolt: no v= names the velocity; stolt takes one constant velocity, and phaseshift a velocity that varies with time (docs/specs/time-migration-v1.md)", 1,
+      NULL, NULL },
+};
+static const char *const refs_stolt[] = {
+    "Stolt, R. H., 1978, Migration by Fourier transform: Geophysics, 43, 23-48, doi:10.1190/1.1440826.",
+};
+
 #define NP(a) (int)(sizeof (a) / sizeof (a)[0])
 
 const gb_tool gb_tools[] = {
+    { "kirchhoff", "Post-stack time migration by diffraction summation, for an rms velocity that may vary along the line.",
+      desc_kirchhoff, usage_kirchhoff, NP(usage_kirchhoff),
+      params_kirchhoff, NP(params_kirchhoff),
+      inputs_kirchhoff, NP(inputs_kirchhoff),
+      examples_kirchhoff, NP(examples_kirchhoff),
+      refs_kirchhoff, NP(refs_kirchhoff), 0, gb_tool_kirchhoff, NULL },
     { "phaseshift","Post-stack time migration by phase shift, for a velocity that varies with time only.",
       desc_phaseshift, usage_phaseshift, NP(usage_phaseshift),
       params_phaseshift, NP(params_phaseshift),
       inputs_phaseshift, NP(inputs_phaseshift),
       examples_phaseshift, NP(examples_phaseshift),
       refs_phaseshift, NP(refs_phaseshift), 0, gb_tool_phaseshift, NULL },
+    { "stolt",     "Post-stack time migration by Stolt's frequency-wavenumber mapping, for a constant velocity.",
+      desc_stolt, usage_stolt, NP(usage_stolt),
+      params_stolt, NP(params_stolt),
+      inputs_stolt, NP(inputs_stolt),
+      examples_stolt, NP(examples_stolt),
+      refs_stolt, NP(refs_stolt), 0, gb_tool_stolt, NULL },
 };
 
 const int gb_tool_count = (int)(sizeof gb_tools / sizeof gb_tools[0]);

@@ -1,6 +1,6 @@
 # gabbro-image
 
-Updated 2026-12-21 09:45 MST
+Updated 2026-12-21 10:51 MST
 
 Seismic imaging for gabbro: post-stack time migration, then
 reverse-time migration, as a 1.x sibling of the core,
@@ -9,10 +9,13 @@ Phase 11 opened on 2026-10-30 beside the 1.0 release work (the core's
 ADR 0070); no item here gates the release, and 1.0's promise, a
 passive and continuous processing framework, is unchanged.
 
-**Status, 2026-12-21: the first tool is here.** `phaseshift` migrates
-a zero-offset section, a stack, to an image in vertical time by
-Gazdag's phase shift, exact at every dip for a velocity that varies
-with time only, with its adjoint
+**Status, 2026-12-21: post-stack time migration is here.** Three tools
+migrate a zero-offset section, a stack, to an image in vertical time,
+each with its exact adjoint: `phaseshift` by Gazdag's phase shift,
+exact at every dip for an interval velocity that varies with time;
+`kirchhoff` by Schneider's diffraction summation, for an rms velocity
+that may vary along the line too; and `stolt` by Stolt's mapping, for
+a constant velocity, at the cost of two transforms
 ([`docs/tools/`](docs/tools/index.md),
 [`docs/specs/time-migration-v1.md`](docs/specs/time-migration-v1.md)).
 Phase 11's step 0 (the audit re-pinned, the landing map
@@ -25,8 +28,8 @@ From ADR 0070, with the maintainer's word of 2026-12-21 (the core's
 issue #522) putting post-stack time migration first, since a stack in
 time needs no wave engine:
 
-0. Post-stack time migration of a 2-D stack: phase shift
-   (`phaseshift`, here), then Kirchhoff, then Stolt.
+0. Post-stack time migration of a 2-D stack: phase shift, Kirchhoff
+   and Stolt (`phaseshift`, `kirchhoff` and `stolt`, here).
 1. RTM 2-D on the acoustic engine of
    [gabbro-wave](https://github.com/gabbro-ca/gabbro-wave): the
    dot-product test as its first gate and a point diffractor its

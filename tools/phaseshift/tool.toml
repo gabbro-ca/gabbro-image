@@ -34,10 +34,9 @@ be given. The velocity may vary with time but not along the line,
 and for that velocity the migration is exact at every dip.
 
 Each trace is padded with padt= zero samples (n1 when not given) and
-the line with padx= zero traces (half of n2, rounded up, when not
-given), each length then rounded up to the next product of 2, 3 and
-5, so energy that moves past one end of the record does not wrap
-into the other. The frequencies migrated are those below Nyquist, up
+the line with padx= zero traces (n2 when not given), each length then
+rounded up to the next product of 2, 3 and 5, so energy that moves
+past one end of the record does not wrap into the other. The frequencies migrated are those below Nyquist, up
 to fmax= when it is given; fewer frequencies run faster. The field is
 continued down one time sample at a time, the evanescent part
 dropped, and imaged at each sample as its value at time zero.
@@ -120,4 +119,4 @@ doc     = "zero samples added to each trace before the transform; not given: n1"
 name    = "padx"
 type    = "int"
 default = "none"
-doc     = "zero traces added past the end of the line before the transform; not given: half of n2, rounded up"
+doc     = "zero traces added past the end of the line before the transform; not given: n2"
