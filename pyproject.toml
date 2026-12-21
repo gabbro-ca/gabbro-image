@@ -24,12 +24,12 @@ build-backend = "hatchling.build"
 [project]
 name            = "gabbro-image"
 version         = "0.0.0"
-description     = "Seismic imaging for gabbro: reverse-time migration first (a stub python package; nothing built yet)"
+description     = "Seismic imaging for gabbro: post-stack time migration, then reverse-time migration"
 readme          = "README.md"
 license         = "Apache-2.0"
 requires-python = ">=3.11"
 dependencies    = [
-    "gabbro @ git+https://github.com/gabbro-ca/gabbro.git@f0b2beb604e30000bf4def3f131a99afd178e629",
+    "gabbro @ git+https://github.com/gabbro-ca/gabbro.git@fd01ca33e0a8e85ccb926fa016355f8fc9d3a060",
 ]
 
 [project.urls]

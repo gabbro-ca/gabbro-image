@@ -1,24 +1,32 @@
 # gabbro-image
 
-Updated 2026-11-09 13:06 MST
+Updated 2026-12-21 09:45 MST
 
-Seismic imaging for gabbro: reverse-time migration first, as a 1.x
-sibling of the core, [gabbro](https://github.com/gabbro-ca/gabbro).
+Seismic imaging for gabbro: post-stack time migration, then
+reverse-time migration, as a 1.x sibling of the core,
+[gabbro](https://github.com/gabbro-ca/gabbro).
 Phase 11 opened on 2026-10-30 beside the 1.0 release work (the core's
 ADR 0070); no item here gates the release, and 1.0's promise, a
 passive and continuous processing framework, is unchanged.
 
-**Status: scaffolded 2026-11-09, nothing built.** The repository
-holds the core pin, the ci that runs the core's gates against this
-tree, and a stub python package. No tool, kernel or specification
-exists yet. Phase 11's step 0 (the audit re-pinned, the landing map
+**Status, 2026-12-21: the first tool is here.** `phaseshift` migrates
+a zero-offset section, a stack, to an image in vertical time by
+Gazdag's phase shift, exact at every dip for a velocity that varies
+with time only, with its adjoint
+([`docs/tools/`](docs/tools/index.md),
+[`docs/specs/time-migration-v1.md`](docs/specs/time-migration-v1.md)).
+Phase 11's step 0 (the audit re-pinned, the landing map
 `docs/design/wave-suite.md` and the phase 11 handoff, all in the
-core) comes before any specification.
+core) is complete.
 
 ## The order of work
 
-From ADR 0070:
+From ADR 0070, with the maintainer's word of 2026-12-21 (the core's
+issue #522) putting post-stack time migration first, since a stack in
+time needs no wave engine:
 
+0. Post-stack time migration of a 2-D stack: phase shift
+   (`phaseshift`, here), then Kirchhoff, then Stolt.
 1. RTM 2-D on the acoustic engine of
    [gabbro-wave](https://github.com/gabbro-ca/gabbro-wave): the
    dot-product test as its first gate and a point diffractor its
@@ -37,21 +45,32 @@ gradient follow in gabbro-inversion once the adjoints exist.
 
 ## Building
 
-Nothing builds yet. The checks need make, git, and a checkout of the
-core at the pin `meta/CORE_PIN` names, one line, the tag and the full
-sha it resolves to:
+The build needs make, a C99 compiler, git, and a checkout of the core
+at the pin `meta/CORE_PIN` names, one line, the tag and the full sha
+it resolves to. It compiles the core's libgb and cli layer from that
+checkout, with the registry the core's codegen writes for this tree
+(gabbro-active's pattern; the core's ADR 0014):
 
 ```sh
-read -r tag sha < meta/CORE_PIN                 # the pin's tag and its sha
-git clone https://github.com/gabbro-ca/gabbro.git ../gabbro
-git -C ../gabbro checkout "$tag"                # the core at the pin
-make core-pin CORE=../gabbro                    # the checkout is at the pin's sha
+read -r tag sha < meta/CORE_PIN             # the pin's tag and its sha
+git clone https://github.com/gabbro-ca/gabbro.git build-core
+git -C build-core checkout "$sha"           # the core at the pin
+make core-pin                               # the checkout is at the pin
+make                                        # build/gbimage, a link per tool
+make test                                   # every tool against its spec
+make examples                               # every tool.toml example
 ```
 
+`make CORE=<path>` takes another core checkout; `make test` says so
+when it is not at the pin. `make test` and `make examples` also build
+the core's own tools in that checkout and link them into `build/`,
+since the tests and the examples make their inputs with them. On a
+Mac with Anaconda's base first on PATH, put `/usr/bin` first for the
+build, as the core's README says. The tests need numpy.
+
 The python package (`pip install -e .`, python 3.11 or newer) is a
-stub: it carries the version and nothing else. Its one dependency is
-the core at the pinned sha, over git, until the core publishes a
-wheel.
+stub: no tool here is python-backed yet. Its one dependency is the
+core at the pinned sha, over git, until the core publishes a wheel.
 
 ## How this repo relates to the core
 
