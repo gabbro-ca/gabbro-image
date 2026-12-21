@@ -1,0 +1,93 @@
+# the stolt tool: post-stack time migration by Stolt's frequency-wavenumber mapping, for a constant velocity.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, December 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "stolt"
+summary = "Post-stack time migration by Stolt's frequency-wavenumber mapping, for a constant velocity."
+
+usage = [
+    "{gb}stolt v=2000 stack.rsf mig.rsf",
+    "{gb}stolt v=2000 [padt=...] [padx=...] stack.rsf mig.rsf",
+    "{gb}stolt adj=y v=2000 mig.rsf section.rsf",
+]
+
+description = """
+Migrates a zero-offset section, a stack, to an image in vertical
+two-way time by Stolt's (1978) change of variable in the
+frequency-wavenumber domain (docs/specs/time-migration-v1.md sect.
+4). Axis 1 is two-way time from zero (o1 = 0), axis 2 the midpoint,
+regularly spaced; axes beyond are panels, each migrated alike and on
+its own. The image has the section's axes.
+
+The velocity is one v=, the velocity of the medium in the unit of d2
+per second, constant over the section; for a velocity that varies
+with time, phaseshift migrates exactly, and kirchhoff takes one that
+varies along the line. For a constant velocity stolt gives
+phaseshift's image, at the cost of two transforms rather than one
+phase shift per time sample.
+
+The section is transformed in time and along the line, each image
+frequency w_tau at wavenumber k read from the section's spectrum at
+w = sqrt(w_tau^2 + (v k / 2)^2), the sign of w_tau, by four-point
+Lagrange interpolation, times the Jacobian w_tau / w, and transformed
+back. Each trace is padded with padt= zero samples (twice n1 when not
+given), so the spectrum is finely enough sampled to interpolate, and
+the line with padx= zero traces (n2 when not given); each length is
+then rounded up to the next product of 2, 3 and 5.
+
+adj=y is the exact adjoint: from an image to the zero-offset section
+it models, with the same velocity and padding, so the pair passes the
+dot-product test. It is the adjoint, not the inverse.
+
+Float data give a float image, double data a double one. verbose=y
+prints a line on stderr with the panels and the transform's lengths.
+"""
+
+references = [
+    "Stolt, R. H., 1978, Migration by Fourier transform: Geophysics, 43, 23-48, doi:10.1190/1.1440826.",
+]
+
+[[example]]
+title   = "A velocity must be given"
+cmd     = '''
+{gb}spike n1=8 n2=4 d2=10 > s.rsf
+{gb}stolt s.rsf m.rsf'''
+expect  = "stolt: no v= names the velocity; stolt takes one constant velocity, and phaseshift a velocity that varies with time (docs/specs/time-migration-v1.md)"
+refuses = true
+
+[[input]]
+name   = "stack.rsf"
+count  = "one"
+format = "float or double, axis 1 time from zero, axis 2 midpoint"
+doc    = "the zero-offset section (with adj=y, the image); stdin when no file is named"
+
+[[param]]
+name    = "v"
+type    = "float"
+default = "none"
+doc     = "the velocity of the medium, constant, in the unit of d2 per second"
+
+[[param]]
+name    = "adj"
+type    = "bool"
+default = "false"
+doc     = "the adjoint: model a zero-offset section from an image"
+
+[[param]]
+name    = "padt"
+type    = "int"
+default = "none"
+doc     = "zero samples added to each trace before the transform; not given: twice n1"
+
+[[param]]
+name    = "padx"
+type    = "int"
+default = "none"
+doc     = "zero traces added past the end of the line before the transform; not given: n2"

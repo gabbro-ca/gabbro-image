@@ -1,0 +1,108 @@
+# the kirchhoff tool: post-stack time migration by diffraction summation, for an rms velocity that may vary along the line.
+#
+# Written by Aaron Girard, Center for Wave Phenomena,
+# Colorado School of Mines, December 2026.
+#
+# Copyright 2026 The gabbro authors
+#
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 The gabbro authors
+# Provenance: original work.
+
+name    = "kirchhoff"
+summary = "Post-stack time migration by diffraction summation, for an rms velocity that may vary along the line."
+
+usage = [
+    "{gb}kirchhoff v=2000 stack.rsf mig.rsf",
+    "{gb}kirchhoff vel=vrms.rsf [aperture=...] [angle=...] stack.rsf mig.rsf",
+    "{gb}kirchhoff adj=y vel=vrms.rsf mig.rsf section.rsf",
+]
+
+description = """
+Migrates a zero-offset section, a stack, to an image in vertical
+two-way time by the 2-D Kirchhoff integral of Schneider (1978)
+(docs/specs/time-migration-v1.md sect. 3). Axis 1 is two-way time
+from zero (o1 = 0), axis 2 the midpoint, regularly spaced; axes
+beyond are panels, each migrated alike and on its own. The image has
+the section's axes.
+
+Each image point at time tau0 and midpoint x0 is the sum, over the
+traces within the aperture, of the section on the hyperbola t =
+sqrt(tau0^2 + 4 (x - x0)^2 / v^2), read by linear interpolation from
+each trace after a half derivative, and weighted by (tau0 / t) 2 / (v
+sqrt(t)) d2 / sqrt(2 pi): the obliquity and the spreading of a line
+source. v is the rms velocity at the image point, as velan picks it:
+one v= for the section, or vel=, one trace on the section's exact
+time axis or a panel on its exact axes 1 and 2, so the velocity may
+vary along the line as well as in time. The image at zero time is
+zero.
+
+aperture= is the farthest midpoint summed on either side, in the
+unit of d2 (the whole line when not given), and angle= the steepest
+dip summed, in degrees from the vertical (90, every dip, when not
+given). Neither filters against aliasing: where the traces are too
+far apart for the steepest dips of the data, angle= limits them.
+
+adj=y is the exact adjoint: from an image to the zero-offset section
+it models, with the same velocity, aperture and dips, so the pair
+passes the dot-product test. It is the adjoint, not the inverse.
+
+Float data give a float image; double data, or a double vel=, give a
+double one. verbose=y prints a line on stderr with the panels, the
+aperture and the dips.
+"""
+
+references = [
+    "Schneider, W. A., 1978, Integral formulation for migration in two and three dimensions: Geophysics, 43, 49-76, doi:10.1190/1.1440828.",
+]
+
+[[example]]
+title   = "A velocity must be given"
+cmd     = '''
+{gb}spike n1=8 n2=4 d2=10 > s.rsf
+{gb}kirchhoff s.rsf m.rsf'''
+expect  = "kirchhoff: no v= or vel= names a velocity (docs/specs/time-migration-v1.md)"
+refuses = true
+
+[[input]]
+name   = "stack.rsf"
+count  = "one"
+format = "float or double, axis 1 time from zero, axis 2 midpoint"
+doc    = "the zero-offset section (with adj=y, the image); stdin when no file is named"
+
+[[input]]
+name   = "vel=vrms.rsf"
+count  = "one or none"
+format = "float or double"
+doc    = "rms velocity, one trace on the section's exact time axis or a panel on its exact axes 1 and 2; or give one v="
+
+[[param]]
+name    = "v"
+type    = "float"
+default = "none"
+doc     = "one rms velocity for the section, in the unit of d2 per second"
+
+[[param]]
+name    = "vel"
+type    = "string"
+file    = "in"
+default = "none"
+doc     = "a velocity file: rms velocity, one trace on the section's time axis or a panel on its axes 1 and 2"
+
+[[param]]
+name    = "adj"
+type    = "bool"
+default = "false"
+doc     = "the adjoint: model a zero-offset section from an image"
+
+[[param]]
+name    = "aperture"
+type    = "float"
+default = "none"
+doc     = "the farthest midpoint summed on either side, in the unit of d2; not given: the whole line"
+
+[[param]]
+name    = "angle"
+type    = "float"
+default = "90"
+doc     = "the steepest dip summed, degrees from the vertical"

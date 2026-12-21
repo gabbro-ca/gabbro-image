@@ -372,7 +372,7 @@ int gb_tool_phaseshift(int argc, char **argv)
     }
 
     padt = pad_of(&a, "padt", (int64_t)p.n1);
-    padx = pad_of(&a, "padx", ((int64_t)p.n2 + 1) / 2);
+    padx = pad_of(&a, "padx", (int64_t)p.n2);
     if (padt < 0 || padx < 0) { rc = 1; goto done; }
     nt = fast_len((int64_t)p.n1 + padt);
     nx = fast_len((int64_t)p.n2 + padx);

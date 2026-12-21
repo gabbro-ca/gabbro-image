@@ -48,6 +48,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from harness import Harness                                     # noqa: E402
+from synth import (box_share, envelope, layered_times,         # noqa: E402
+                   peak, ricker_traces)
 
 SPEC = 'docs/specs/time-migration-v1.md'
 
@@ -58,59 +60,9 @@ x0     = 1000.0             # [m] the diffractors' midpoint
 axes   = [(n1, d1, 0.0), (n2, d2, 0.0)]
 
 
-def ricker_traces(times, f0=20.0, nsamp=n1):
-    '''a ricker wavelet of peak f0 on each trace at its time, delayed
-    exactly in frequency; a time past the record leaves the trace
-    empty.'''
-    nt  = 4 * nsamp
-    f   = np.fft.rfftfreq(nt, d1)
-    w   = (2 / np.sqrt(np.pi)) * f ** 2 / f0 ** 3 * np.exp(-(f / f0) ** 2)
-    spc = w[None, :] * np.exp(-2j * np.pi * f[None, :] * times[:, None])
-    return np.fft.irfft(spc, nt, axis=1)[:, :nsamp]
-
-
-def envelope(a):
-    '''the envelope along axis 1 (the last numpy axis).'''
-    n = a.shape[-1]
-    g = np.zeros(n)
-    g[0] = 1
-    g[1:(n + 1) // 2] = 2
-    if n % 2 == 0:
-        g[n // 2] = 1
-    return np.abs(np.fft.ifft(np.fft.fft(a, axis=-1) * g, axis=-1))
-
-
-def peak(img):
-    '''(trace, sample) of the envelope's largest value.'''
-    env = envelope(img)
-    return np.unravel_index(np.argmax(env), env.shape)
-
-
-def box_share(a, j, i, r=5):
-    '''the share of a's energy within r traces and r samples of (j, i).'''
-    e = a ** 2
-    return e[j - r:j + r + 1, i - r:i + r + 1].sum() / e.sum()
-
-
-def layered_times(xo, v1, tau1, v2, tau0):
-    '''zero-offset times to a diffractor at vertical time tau0 below a
-    step at tau1, at each offset xo: the ray parameter by bisection on
-    the horizontal distance through the two flat layers.'''
-    z1 = v1 * tau1 / 2
-    z2 = v2 * (tau0 - tau1) / 2
-    out = np.empty_like(xo)
-    for n, xx in enumerate(np.abs(xo)):
-        lo, hi = 0.0, (1 - 1e-12) / v2
-        for _ in range(200):
-            p  = 0.5 * (lo + hi)
-            c1 = np.sqrt(1 - (v1 * p) ** 2)
-            c2 = np.sqrt(1 - (v2 * p) ** 2)
-            if z1 * v1 * p / c1 + z2 * v2 * p / c2 < xx:
-                lo = p
-            else:
-                hi = p
-        out[n] = 2 * (z1 / (v1 * c1) + z2 / (v2 * c2))
-    return out
+def ricker(times, nsamp=n1):
+    '''synth's ricker traces on this file's time axis.'''
+    return ricker_traces(times, nsamp, d1)
 
 
 def migrate(h, args, data, ax=axes, name=None):
@@ -126,7 +78,7 @@ def migrate(h, args, data, ax=axes, name=None):
 
 def test_p1(h):
     tau0 = 0.5
-    sec  = ricker_traces(np.sqrt(tau0 ** 2 + 4 * (x - x0) ** 2 / 2000.0 ** 2))
+    sec  = ricker(np.sqrt(tau0 ** 2 + 4 * (x - x0) ** 2 / 2000.0 ** 2))
     r, img = migrate(h, ['v=2000'], sec)
     h.check('P1 runs', r.returncode == 0, r.stderr.decode())
     if img is None:
@@ -143,7 +95,7 @@ def test_p1(h):
 
 def test_p2(h):
     v, p = 2000.0, 0.0004
-    sec  = ricker_traces(0.5 + p * (x - x0))
+    sec  = ricker(0.5 + p * (x - x0))
     r, img = migrate(h, ['v=2000'], sec)
     h.check('P2 runs', r.returncode == 0, r.stderr.decode())
     if img is None:
@@ -163,7 +115,7 @@ def test_p3(h):
     ax   = [(m1, d1, 0.0), (m2, d2, 0.0)]
     xx   = np.arange(m2) * d2
     tt   = layered_times(xx - xc, v1, tau1, v2, tau0)
-    sec  = ricker_traces(tt, nsamp=m1)
+    sec  = ricker(tt, nsamp=m1)
     tau  = np.arange(m1) * d1
     vel  = np.where(tau < tau1 - d1 / 2, v1, v2)
     pv   = h.write('p3vel.rsf', vel, axes=[(m1, d1, 0.0)])
@@ -232,7 +184,7 @@ def test_p5(h):
             str(None if dbl is None else dbl.dtype))
     _, dd = migrate(h, ['v=2000'], sec.astype('f8'))
     h.check('P5 double in, double out', dd is not None and dd.dtype == np.float64)
-    for extra in (['padt=251'], ['padx=101'], ['fmax=1000']):
+    for extra in (['padt=251'], ['padx=201'], ['fmax=1000']):
         _, alt = migrate(h, ['v=2000'] + extra, sec)
         h.check(f'P5 {extra[0]} is the default', alt is not None and
                 np.array_equal(alt, base))

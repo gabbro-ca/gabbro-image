@@ -14,6 +14,8 @@
 #ifndef GB_TOOLS_DECL_H
 #define GB_TOOLS_DECL_H
 
+int gb_tool_kirchhoff (int argc, char **argv);
 int gb_tool_phaseshift(int argc, char **argv);
+int gb_tool_stolt     (int argc, char **argv);
 
 #endif /* GB_TOOLS_DECL_H */
